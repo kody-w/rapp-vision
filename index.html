@@ -52,7 +52,7 @@
     border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px;margin-bottom:26px}
   .hero h1{margin:0 0 8px;font-size:clamp(20px,3.4vw,30px);letter-spacing:-.4px}
   .hero p{margin:0;color:var(--dim);max-width:78ch;font-size:14.5px}
-  .chips{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0 20px}
+  .chips{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0 20px} .chips[hidden]{display:none}
   .chip{padding:6px 14px;border-radius:999px;background:var(--surface);
     border:1px solid var(--line);font-size:13px;white-space:nowrap}
   .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
@@ -547,7 +547,7 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(LS) || "{}");
     return { history: s.history || {}, later: s.later || [], liked: s.liked || [],
-             rate: s.rate || 1, subs: s.subs || null, custom: s.custom || [],
+             rate: s.rate || 1, subs: s.subs || null, known: s.known || null, custom: s.custom || [],
              follows: s.follows || [], followSeen: s.followSeen || [], followCache: s.followCache || {} };
   } catch { return { history: {}, later: [], liked: [], rate: 1, subs: null, custom: [],
                      follows: [], followSeen: [], followCache: {} }; }
@@ -960,7 +960,12 @@ function matches(v, q) {
 
 function viewHome(q = "", tag = "") {
   const list = VIDEOS.filter(v => matches(v, q) && (!tag || (v.tags || []).includes(tag)));
-  const tags = [...new Set(VIDEOS.flatMap(v => v.tags || []))].sort();
+  // The most used tags first, on about one line; the rest wait behind a button, so videos stay on the first screen.
+  const uses = new Map(); VIDEOS.forEach(v => (v.tags || []).forEach(t => uses.set(t, (uses.get(t) || 0) + 1)));
+  const tags = [...uses.keys()].sort((a, b) => uses.get(b) - uses.get(a) || a.localeCompare(b));
+  const chip = t => `<button class="chip${t === tag ? " on" : ""}" data-tag="${esc(t)}">#${esc(t)}</button>`;
+  const top = tags.slice(0, 8), rest = tags.slice(8).sort();
+  if (tag && !top.includes(tag)) top.push(tag);
   const cont = VIDEOS.filter(v => { const p = prog(v); return p > 0.02 && p < 0.97; });
 
   app.innerHTML = `
@@ -979,7 +984,9 @@ function viewHome(q = "", tag = "") {
     </section>`}
     ${tags.length ? `<div class="chips" role="group" aria-label="Filter by tag">
       <button class="chip${tag ? "" : " on"}" data-tag="">All</button>
-      ${tags.map(t => `<button class="chip${t === tag ? " on" : ""}" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}
+      ${top.map(chip).join("")}
+      ${rest.length ? `<button class="chip" id="more-tags" aria-expanded="false" aria-controls="all-tags">All ${tags.length} tags</button>
+      <span id="all-tags" class="chips" style="margin:0" hidden>${rest.filter(t => t !== tag).map(chip).join("")}</span>` : ""}
     </div>` : ""}
     ${cont.length && !q && !tag ? `<h2 class="sec">Continue watching</h2>
       <div class="grid">${cont.map(cardHTML).join("")}</div>` : ""}
@@ -987,7 +994,9 @@ function viewHome(q = "", tag = "") {
     ${list.length ? `<div class="grid">${list.map(cardHTML).join("")}</div>`
                   : `<p class="empty">Nothing matches that. Try clearing the search.</p>`}`;
 
-  app.querySelectorAll(".chip").forEach(b =>
+  const more = $("#more-tags");
+  if (more) more.onclick = () => { const all = $("#all-tags"); all.hidden = !all.hidden; more.setAttribute("aria-expanded", String(!all.hidden)); };
+  app.querySelectorAll(".chip[data-tag]").forEach(b =>
     b.onclick = () => viewHome($("#q").value.trim(), b.dataset.tag));
 }
 
@@ -2028,7 +2037,7 @@ function viewChannel(id) {
   const c = CHANNELS.find(x => x.id === id);
   if (!c) { app.innerHTML = `<p class="empty">No such channel in this network.</p>`; return; }
   const subbed = (state.subs || []).includes(id);
-  const vids = (c.videos || []).slice().sort((a, b) => String(b.published).localeCompare(String(a.published)));
+  const vids = (c.videos || []).slice().sort(newestFirst);
   app.innerHTML = `
     <section class="hero">
       <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
@@ -2462,7 +2471,7 @@ async function boot() {
 
   await loadFollows();   // followed owners' rappvision-* fleets; never throws, cached hourly
 
-  if (state.subs === null) state.subs = CHANNELS.map(c => c.id);   // subscribe to all on first run
+  subscribeToNew();
   rebuild();
 
   $("#foot-src").innerHTML =
@@ -2474,10 +2483,28 @@ async function boot() {
   route();
 }
 
+/* A first visit subscribes to every channel. After that the saved list alone would hide every channel added
+   later, with nothing to say so. `known` remembers which channels this browser has been offered: one it has
+   never seen is switched on, and one the viewer switched off stays off. Browsers from before `known` existed
+   were offered the channels listed here. */
+const OFFERED_BEFORE = ["rock-tumbler", "localfirsttools", "learnwithkody", "catchup", "field-notes", "rooms", "arcade", "workbench", "openrappter-training", "tumbler", "fieldguide", "prompt-frontier", "dada-collective", "frame-chains", "signal-garden", "null-arcade", "tiny-bureau", "kitchen-table-physics", "after-midnight-maps", "patch-notes-tomorrow", "repair-manual", "one-minute-orchestra", "creature-office-hours", "receipt-culture", "new-way-of-work", "tiny-systems", "working-proofs", "inside-immunity"];
+function subscribeToNew() {
+  const ids = CHANNELS.map(c => c.id);
+  if (state.subs === null) state.subs = ids.slice();
+  else {
+    const known = new Set(state.known || [...OFFERED_BEFORE, ...state.subs]);
+    ids.forEach(id => { if (!known.has(id) && !state.subs.includes(id)) state.subs.push(id); });
+  }
+  state.known = [...new Set([...(state.known || []), ...ids])];
+  save();
+}
+
+const newestFirst = (a, b) => String(b.published || "").localeCompare(String(a.published || ""));   // no date goes last, not first
+
 function rebuild() {
   const on = new Set(state.subs || CHANNELS.map(c => c.id));
   ALL_VIDEOS = CHANNELS.flatMap(c => c.videos || [])
-    .sort((a, b) => String(b.published).localeCompare(String(a.published)));
+    .sort(newestFirst);
   VIDEOS = ALL_VIDEOS.filter(v => on.has(v._ch.id));
 }
 
