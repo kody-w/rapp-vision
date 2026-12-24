@@ -5,8 +5,8 @@
   "name": "RAPP Hive",
   "visibility": "public",
   "revision": {
-    "sequence": 8,
-    "updated": "2026-12-24T05:16:14Z"
+    "sequence": 9,
+    "updated": "2026-12-24T10:41:44Z"
   },
   "peers": [],
   "_note": "RAPP Hive is the most universal contribution layer: a parking lot of federated channel.json URLs. Channels stay in their own repos; anyone can run a registry or add a channel locally without asking permission. Open a PR only if you want default listing.",
@@ -237,8 +237,8 @@
     {
       "id": "rappter-plays-doublejump",
       "name": "Rappter Plays Double Jump",
-      "url": "rappter-plays-doublejump/channel.json",
-      "repo": "https://github.com/kody-w/rapp-vision",
+      "url": "../rappvision-double-jump/channel.json",
+      "repo": "https://github.com/kody-w/rappvision-double-jump",
       "contract": "rapp-vision-channel/2.0",
       "_why": "An AI improves one page from a short wish while a sealed program keeps score. Each film is paired with every version of the page, running."
     }
