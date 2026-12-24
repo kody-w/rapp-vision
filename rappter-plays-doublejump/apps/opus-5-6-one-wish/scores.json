@@ -1,0 +1,74 @@
+{
+ "schema": "rappter-double-jump/1.0",
+ "title": "One wish, two jumps: Opus 5.6 rebuilds a racing page",
+ "wish": "Make it more fun to watch over and over, and let me save my progress.",
+ "climber": "Opus 5.6",
+ "cards": {
+  "loads": "it loads",
+  "no-errors": "no errors",
+  "always-moving": "always moving",
+  "smooth": "runs smoothly",
+  "evolves-over-time": "changes as it evolves",
+  "different-each-run": "new race every visit",
+  "held-phone": "fits a phone",
+  "hands-free": "two generations a minute",
+  "best-rises": "best distance keeps rising",
+  "save-button": "saves a file",
+  "save-card-valid": "the file is a valid card",
+  "save-progress": "the file holds progress",
+  "save-seed-stable": "same race, same file",
+  "import-resumes": "the file loads back",
+  "round-trip": "the file keeps every car",
+  "held-import-bad-file": "refuses a wrong file",
+  "held-import-tampered": "refuses an edited file"
+ },
+ "takes": [
+  {
+   "file": "take-00.html",
+   "label": "Start",
+   "score": 4,
+   "total": 17,
+   "passed": [
+    "hands-free",
+    "loads",
+    "no-errors",
+    "smooth"
+   ],
+   "looks": 3,
+   "sha256": "0fefb31b0d0301215b1218dc095a7089bcfdecabc3ea8b68b51e143da2a2c86b"
+  },
+  {
+   "file": "take-01.html",
+   "label": "Jump 1",
+   "score": 7,
+   "total": 17,
+   "passed": [
+    "always-moving",
+    "different-each-run",
+    "evolves-over-time",
+    "held-phone",
+    "loads",
+    "no-errors",
+    "smooth"
+   ],
+   "looks": 3,
+   "sha256": "b32f62da1896c42f1743363b2f8f46bf994c594f93e180225b267b90c88e9229"
+  },
+  {
+   "file": "take-02.html",
+   "label": "Jump 2",
+   "score": 6,
+   "total": 17,
+   "passed": [
+    "always-moving",
+    "different-each-run",
+    "evolves-over-time",
+    "held-phone",
+    "loads",
+    "no-errors"
+   ],
+   "looks": 3,
+   "sha256": "291b12dcdbcce4c662b66c7b37cbf01ce6bd4f1c93d00433a952b97134f28a4f"
+  }
+ ]
+}

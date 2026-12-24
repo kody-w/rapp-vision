@@ -5,8 +5,8 @@
   "name": "RAPP Hive",
   "visibility": "public",
   "revision": {
-    "sequence": 7,
-    "updated": "2026-09-06T14:36:08Z"
+    "sequence": 8,
+    "updated": "2026-12-24T05:16:14Z"
   },
   "peers": [],
   "_note": "RAPP Hive is the most universal contribution layer: a parking lot of federated channel.json URLs. Channels stay in their own repos; anyone can run a registry or add a channel locally without asking permission. Open a PR only if you want default listing.",
@@ -233,6 +233,14 @@
       "repo": "https://github.com/kody-w/rapp-vision",
       "contract": "rapp-vision-channel/2.0",
       "_why": "An original five-minute T-cell lesson paired with a live recognition lab: test a matching encounter, reject incompatible actions, preserve the accepted result, and reset."
+    },
+    {
+      "id": "rappter-plays-doublejump",
+      "name": "Rappter Plays Double Jump",
+      "url": "rappter-plays-doublejump/channel.json",
+      "repo": "https://github.com/kody-w/rapp-vision",
+      "contract": "rapp-vision-channel/2.0",
+      "_why": "An AI improves one page from a short wish while a sealed program keeps score. Each film is paired with every version of the page, running."
     }
   ]
 }
