@@ -370,6 +370,10 @@ const browser = spawn(
   browserPath,
   [
     "--headless=new",
+    // Chrome 159 stops a page in a sandboxed frame from focusing its own
+    // controls without a user gesture. This suite replays keys from script
+    // and measures where the app puts focus, so it opts out of that policy.
+    "--disable-features=BlockingFocusWithoutUserActivation",
     "--disable-background-networking",
     "--disable-component-update",
     "--disable-dev-shm-usage",
