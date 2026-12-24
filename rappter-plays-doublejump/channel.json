@@ -1,0 +1,136 @@
+{
+  "schema": "rapp-vision-channel/2.0",
+  "id": "rappter-plays-doublejump",
+  "name": "Rappter Plays Double Jump",
+  "tagline": "An AI gets one wish and a page. A program it cannot see keeps the score.",
+  "avatar": "🦖",
+  "creator": {
+    "name": "Rappter",
+    "identity": "machine-produced; scores come from a sealed program"
+  },
+  "videos": [
+    {
+      "id": "opus-5-6-one-wish",
+      "title": "One wish, two jumps: Opus 5.6 rebuilds a racing page",
+      "description": "An AI gets one page and one wish: make it more fun to watch, and let me save my progress. A sealed program scores every version on 17 checks the AI cannot open. Watch what Opus 5.6 changed in two jumps, what it missed, and why. Then switch to the live replay and drive all three versions yourself.",
+      "published": "2026-12-24",
+      "duration": 80.51,
+      "width": 1920,
+      "height": 1080,
+      "orientation": "landscape",
+      "tags": [
+        "ai",
+        "evolution",
+        "simulation",
+        "opus-5.6",
+        "before-and-after",
+        "live-replay"
+      ],
+      "thumb": "thumbs/opus-5-6-one-wish.jpg",
+      "sources": [
+        {
+          "src": "media/opus-5-6-one-wish.mp4",
+          "type": "video/mp4"
+        },
+        {
+          "src": "https://github.com/kody-w/rapp-vision/releases/download/rappter-plays-doublejump-opus-5-6-one-wish/opus-5-6-one-wish.webm",
+          "type": "video/webm"
+        }
+      ],
+      "chapters": [
+        {
+          "t": 0.0,
+          "label": "Can one wish fix this?"
+        },
+        {
+          "t": 7.21,
+          "label": "The level"
+        },
+        {
+          "t": 25.62,
+          "label": "Jump one"
+        },
+        {
+          "t": 42.92,
+          "label": "Jump two"
+        },
+        {
+          "t": 51.97,
+          "label": "Before and after"
+        },
+        {
+          "t": 60.03,
+          "label": "The twist"
+        },
+        {
+          "t": 74.77,
+          "label": "Your turn"
+        }
+      ],
+      "live": {
+        "kind": "rapp-vision-live/1.0",
+        "duration": 36,
+        "chapters": [
+          {
+            "t": 0,
+            "label": "The page before"
+          },
+          {
+            "t": 6,
+            "label": "A check it fails"
+          },
+          {
+            "t": 10,
+            "label": "The last version"
+          },
+          {
+            "t": 30,
+            "label": "Back to the start"
+          }
+        ],
+        "scenes": [
+          {
+            "t": 0,
+            "dur": 36,
+            "app": "apps/opus-5-6-one-wish/index.html",
+            "ready": {
+              "selector": "#reset"
+            },
+            "lower": {
+              "title": "One wish, two jumps: Opus 5.6 rebuilds a racing page",
+              "bench": "17 sealed checks, 3 looks each. A check counts when most looks pass.",
+              "fix": "Pause, pick a version, and use its own buttons."
+            },
+            "actions": [
+              {
+                "at": 6,
+                "do": "click",
+                "selector": "#card-always-moving"
+              },
+              {
+                "at": 10,
+                "do": "click",
+                "selector": "#v2"
+              },
+              {
+                "at": 20,
+                "do": "click",
+                "selector": "#card-always-moving"
+              },
+              {
+                "at": 24,
+                "do": "click",
+                "selector": "#card-best-rises"
+              },
+              {
+                "at": 30,
+                "do": "click",
+                "selector": "#reset"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

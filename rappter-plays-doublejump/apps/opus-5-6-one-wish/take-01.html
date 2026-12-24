@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Genetic Car Evolution</title>
+    <link rel="icon" href="data:,">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; overflow: hidden; background: #0b1026; font-family: ui-monospace, Menlo, Consolas, 'Courier New', monospace; color: #fff; }
+        canvas.scene { position: fixed; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+        .panel { position: absolute; background: rgba(6, 10, 28, 0.88); border: 1px solid #54e0ff; border-radius: 10px; padding: 12px 14px; }
+        #ui { top: 12px; left: 12px; width: 250px; pointer-events: none; }
+        .stat { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin-bottom: 4px; color: #cfe6ff; }
+        .highlight { color: #fff; font-weight: bold; font-size: 18px; }
+        #graph { display: block; width: 100%; height: 56px; margin-top: 8px; }
+        .note { font-size: 12px; color: #cfe6ff; margin-top: 4px; }
+        #controls { top: 12px; right: 12px; width: 210px; display: flex; flex-direction: column; gap: 8px; }
+        button { font: inherit; font-size: 14px; font-weight: bold; color: #fff; background: #1b2a55; border: 1px solid #54e0ff; border-radius: 6px; padding: 9px 12px; cursor: pointer; }
+        button:hover { background: #2a4080; }
+        button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+        #save-btn { background: #ffd84a; border-color: #ffd84a; color: #14102a; }
+        #save-btn:hover { background: #ffe88a; }
+        #board { bottom: 12px; left: 12px; width: 300px; }
+        #board h2 { font-size: 13px; margin: 0 0 6px; color: #ffd84a; }
+        .row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 6px; margin-bottom: 3px; background: transparent; border-color: transparent; font-size: 13px; text-align: left; }
+        .row.picked { border-color: #ffd84a; background: #3a3414; }
+        .row i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+        .row b { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: normal; }
+        #countdown { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: clamp(56px, 11vw, 120px); color: #fff; font-weight: bold; text-shadow: 0 0 24px #54e0ff, 0 3px 0 #000; pointer-events: none; }
+        #ticker { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 20px; background: rgba(6, 10, 28, 0.9); font-size: 15px; font-weight: bold; pointer-events: none; max-width: 40vw; text-align: center; opacity: 0; transition: opacity 0.25s; }
+        #ticker.on { opacity: 1; }
+        @media (max-width: 760px) {
+            .panel { padding: 8px; }
+            #ui { width: 46vw; } #controls { width: 44vw; gap: 5px; } button { padding: 7px 6px; font-size: 12px; }
+            .stat { font-size: 11px; } .highlight { font-size: 13px; }
+            #board { width: calc(100vw - 24px); } #ticker { bottom: 215px; max-width: 90vw; width: max-content; }
+        }
+    </style>
+    <!-- Cannon.js for Physics -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+    <script>window.CANNON || document.write('<script src="https://cdn.jsdelivr.net/npm/cannon@0.6.2/build/cannon.min.js"><\/script>');</script>
+    <!-- Three.js for Rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.134.0/build/three.min.js"><\/script>');</script>
+</head>
+<body>
+    <div id="loading-screen" style="position:absolute; top:0; left:0; width:100%; height:100%; background:#000; display:flex; align-items:center; justify-content:center; z-index:1000;">
+        <div style="text-align:center; color:#fff;">
+            <div style="font-size:24px; margin-bottom:20px;">Loading 3D Genetic Car Evolution...</div>
+            <div id="loading-status" style="font-size:14px; color:#cfe6ff;">Initializing physics engine...</div>
+        </div>
+    </div>
+    <div id="error-display" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:red; background:rgba(0,0,0,0.9); padding:20px; display:none; z-index:999; max-width:80%; border:1px solid red; border-radius:5px;"></div>
+    <script>
+        window.onerror = function(msg, url, line, col, error) {
+            const div = document.getElementById('error-display');
+            const loading = document.getElementById('loading-screen');
+            if (loading) loading.style.display = 'none';
+            div.style.display = 'block';
+            div.innerHTML = `<strong>Error:</strong> ${msg}<br><small>${url}:${line}</small><br><br><button onclick="location.reload()" style="background:#300;color:#f00;border:1px solid #f00;padding:10px 20px;cursor:pointer;">Reload Page</button>`;
+            return false;
+        };
+
+        // Check if libraries loaded
+        window.addEventListener('DOMContentLoaded', function() {
+            setTimeout(function() {
+                if (typeof THREE === 'undefined') {
+                    document.getElementById('error-display').style.display = 'block';
+                    document.getElementById('error-display').innerHTML = '<strong>Error:</strong> Three.js failed to load. Check your internet connection.';
+                    document.getElementById('loading-screen').style.display = 'none';
+                }
+                if (typeof CANNON === 'undefined') {
+                    document.getElementById('error-display').style.display = 'block';
+                    document.getElementById('error-display').innerHTML = '<strong>Error:</strong> Cannon.js physics engine failed to load. Check your internet connection.';
+                    document.getElementById('loading-screen').style.display = 'none';
+                }
+            }, 3000);
+        });
+    </script>
+    <div id="ui" class="panel">
+        <div class="stat">Generation <span id="gen" class="highlight">1</span></div>
+        <div class="stat">Track <span id="track" class="highlight">1</span></div>
+        <div class="stat">Still racing <span><span id="alive" class="highlight">20</span>/20</span></div>
+        <div class="stat">Leader <span><span id="lead" class="highlight">0</span> m</span></div>
+        <div class="stat">Best on track <span><span id="best-dist" class="highlight">0</span> m</span></div>
+        <div class="stat">Time <span><span id="time" class="highlight">0.0</span> s</span></div>
+        <canvas id="graph" width="440" height="112" aria-label="Distance by generation"></canvas>
+        <div class="note"><span style="color:#ffd84a">■</span> best <span style="color:#54e0ff">■</span> average, by generation</div>
+    </div>
+
+    <div id="countdown">3</div>
+    <div id="ticker" role="status"></div>
+
+    <div id="controls" class="panel">
+        <button id="save-btn" onclick="saveProgress()">Save progress</button>
+        <button id="speed-btn" onclick="toggleSpeed()" aria-pressed="false">Fast forward: off</button>
+        <button id="cam-btn" onclick="cycleCamera()">Camera: auto</button>
+        <button onclick="nextGen()">Skip to next gen</button>
+        <button id="reset-btn" onclick="resetSim()">Start over</button>
+        <div class="note" id="save-note">Not saved yet</div>
+    </div>
+
+    <div id="board" class="panel">
+        <h2>Pick a winner · <span id="points">0</span> fan points</h2>
+        <div id="rows"></div>
+        <div class="note" id="pick-note"></div>
+    </div>
+
+    <script>
+        // --- Configuration ---
+        const POPULATION_SIZE = 20;
+        const MUTATION_RATE = 0.25;
+        const ROUND_TIME = 28;          // seconds before a race is called
+        const COUNTDOWN_TIME = 3;
+        const RESULTS_TIME = 3;
+        const FINISH_DIST = 400;        // metres
+        const FINISHERS_TO_ADVANCE = 5; // finishers needed to unlock the next track
+        const MAX_GENS_PER_TRACK = 12;  // move on anyway, so it never gets stuck
+        const PICK_WINDOW = 5;          // picks count until this many seconds in
+        const TRACK_WIDTH = 46;
+        const START_Z = 0;
+        const STEP = 1 / 60;
+        const SAVE_KEY = 'evolution-simulator-3d.save.v1';
+        const THEMES = [
+            { name: 'Neon Bay',     sky: 0x101a44, road: '#25346e', line: '#54e0ff', sun: ['#ffe14a', '#ff4f9a'] },
+            { name: 'Ember Canyon', sky: 0x35122a, road: '#5c2838', line: '#ffb03a', sun: ['#fff0a0', '#ff5a2a'] },
+            { name: 'Glacier Run',  sky: 0x0d3448, road: '#275d78', line: '#c8fbff', sun: ['#ffffff', '#58c8ff'] },
+            { name: 'Toxic Marsh',  sky: 0x10301f, road: '#235236', line: '#b4ff4a', sun: ['#f4ff8a', '#38d86a'] },
+            { name: 'Violet Peaks', sky: 0x2a1450, road: '#452a7c', line: '#ff8af4', sun: ['#ffd0f4', '#9a5aff'] }
+        ];
+        const $ = id => document.getElementById(id);
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const pickOne = list => list[Math.floor(Math.random() * list.length)];
+
+        // --- Three.js Setup ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x101a44, 70, 280);
+        const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 900);
+        camera.position.set(18, 10, 14);
+        const renderer = new THREE.WebGLRenderer({ antialias: false });
+        renderer.domElement.className = 'scene';
+        document.body.prepend(renderer.domElement);
+
+        // Draw fewer pixels when the machine is struggling, so motion stays smooth.
+        let renderScale = Math.min(window.devicePixelRatio || 1, 2);
+        (function detectSoftwareRendering() {
+            const gl = renderer.getContext();
+            const info = gl.getExtension('WEBGL_debug_renderer_info');
+            const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+            if (/swiftshader|llvmpipe|software/i.test(name)) renderScale = 0.6;
+        })();
+        function resize() {
+            camera.aspect = innerWidth / innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(renderScale);
+            renderer.setSize(innerWidth, innerHeight);
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x8090c0, 0.85));
+        const sunLight = new THREE.DirectionalLight(0xffffff, 0.6);
+        sunLight.position.set(8, 20, 12);
+        scene.add(sunLight);
+
+        function canvasTexture(w, h, draw) {
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            draw(c.getContext('2d'), w, h);
+            return new THREE.CanvasTexture(c);
+        }
+
+        // --- Cars are drawn as instances: a handful of draw calls for the whole field ---
+        const M = new THREE.Matrix4(), LOCAL = new THREE.Matrix4(), COLOR = new THREE.Color();
+        const V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
+        const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+        function instanced(geo, mat, count) {
+            const mesh = new THREE.InstancedMesh(geo, mat, count);
+            mesh.frustumCulled = false;
+            for (let i = 0; i < count; i++) { mesh.setMatrixAt(i, HIDDEN); mesh.setColorAt(i, COLOR.set(0xffffff)); }
+            scene.add(mesh);
+            return mesh;
+        }
+        const box = new THREE.BoxGeometry(1, 1, 1);
+        const wheelGeo = new THREE.CylinderGeometry(1, 1, 1, 14).rotateZ(Math.PI / 2);
+        const bodyMesh = instanced(box, new THREE.MeshLambertMaterial({ emissive: 0x222222 }), POPULATION_SIZE);
+        const cabinMesh = instanced(box, new THREE.MeshLambertMaterial({ emissive: 0x222222 }), POPULATION_SIZE);
+        const wingMesh = instanced(box, new THREE.MeshBasicMaterial(), POPULATION_SIZE);
+        const lampMesh = instanced(box, new THREE.MeshBasicMaterial(), POPULATION_SIZE * 2);
+        const wheelMesh = instanced(wheelGeo, new THREE.MeshLambertMaterial({ color: 0x3a3f55 }), POPULATION_SIZE * 4);
+        const hubMesh = instanced(box, new THREE.MeshBasicMaterial(), POPULATION_SIZE * 4);
+        const shadowMesh = instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false }), POPULATION_SIZE);
+        const carMeshes = [bodyMesh, cabinMesh, wingMesh, lampMesh, wheelMesh, hubMesh, shadowMesh];
+
+        const pointer = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffd84a }));
+        scene.add(pointer);
+
+        // --- Backdrop: sun, stars and searchlights follow the camera ---
+        const backdrop = new THREE.Group();
+        scene.add(backdrop);
+        const sun = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), new THREE.MeshBasicMaterial({ transparent: true, fog: false, depthWrite: false }));
+        sun.position.set(0, 45, -420);
+        sun.renderOrder = -2;
+        backdrop.add(sun);
+        const starPositions = [];
+        for (let i = 0; i < 420; i++) {
+            const a = Math.random() * Math.PI * 2, h = Math.random();
+            starPositions.push(Math.cos(a) * 480, 15 + h * 330, Math.sin(a) * 480);
+        }
+        const stars = new THREE.Points(
+            new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3)),
+            new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, depthWrite: false }));
+        stars.renderOrder = -3;
+        backdrop.add(stars);
+        const beams = [-1, 1].map(side => {
+            const geo = new THREE.CylinderGeometry(16, 1, 260, 12, 1, true).translate(0, 130, 0);
+            const beam = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.12, fog: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+            beam.position.set(side * 150, -30, -300);
+            beam.renderOrder = -1;
+            backdrop.add(beam);
+            return beam;
+        });
+
+        // --- Running lights along the track edges never stop ---
+        const RUNNERS = 100;
+        const runners = instanced(box, new THREE.MeshBasicMaterial(), RUNNERS);
+
+        // --- Particles: dust, sparks and confetti share one pool ---
+        const MAX_PARTICLES = 500;
+        const pPos = new Float32Array(MAX_PARTICLES * 3).fill(-9999), pCol = new Float32Array(MAX_PARTICLES * 3);
+        const pVel = new Float32Array(MAX_PARTICLES * 3), pLife = new Float32Array(MAX_PARTICLES);
+        let pNext = 0;
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+        const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.45, vertexColors: true }));
+        particles.frustumCulled = false;
+        scene.add(particles);
+        function burst(x, y, z, count, speed, life, color) {
+            for (let n = 0; n < count; n++) {
+                const i = pNext++ % MAX_PARTICLES, j = i * 3;
+                pPos[j] = x; pPos[j + 1] = y; pPos[j + 2] = z;
+                pVel[j] = (Math.random() - 0.5) * speed; pVel[j + 1] = Math.random() * speed; pVel[j + 2] = (Math.random() - 0.5) * speed;
+                pLife[i] = life * (0.5 + Math.random() * 0.5);
+                if (color === undefined) COLOR.setHSL(Math.random(), 1, 0.65); else COLOR.set(color);
+                pCol[j] = COLOR.r; pCol[j + 1] = COLOR.g; pCol[j + 2] = COLOR.b;
+            }
+        }
+        function updateParticles(dt) {
+            for (let i = 0; i < MAX_PARTICLES; i++) {
+                if (pLife[i] <= 0) continue;
+                const j = i * 3;
+                pLife[i] -= dt;
+                if (pLife[i] <= 0) { pPos[j + 1] = -9999; continue; }
+                pVel[j + 1] -= 9 * dt;
+                pPos[j] += pVel[j] * dt; pPos[j + 1] += pVel[j + 1] * dt; pPos[j + 2] += pVel[j + 2] * dt;
+            }
+            pGeo.attributes.position.needsUpdate = true;
+            pGeo.attributes.color.needsUpdate = true;
+        }
+
+        // --- Cannon.js Setup ---
+        const world = new CANNON.World();
+        world.gravity.set(0, -9.82, 0);
+        world.broadphase = new CANNON.NaiveBroadphase();
+        world.solver.iterations = 6;
+        world.defaultContactMaterial.friction = 0.2;
+        world.defaultContactMaterial.restitution = 0.1;
+        const groundMaterial = new CANNON.Material();
+        const chassisMaterial = new CANNON.Material();
+
+        // --- Game State ---
+        let cars = [];
+        let generation = 1, level = 1, levelGen = 1;
+        let bestDistance = 0;
+        let history = [];               // [{ best, avg }] per generation
+        let fanPoints = 0;
+        let pick = null, pickCounts = false;
+        let phase = 'countdown', phaseTime = 0, timer = 0;
+        let firstFinish = null;
+        let isFastForward = false;
+        let recordCalled = false;
+
+        // --- Genes ---
+        const FIRST = ['Turbo', 'Wobbly', 'Lady', 'Captain', 'Rusty', 'Zippy', 'Baron', 'Tiny', 'Mega', 'Dizzy', 'Lucky', 'Sir', 'Cosmic', 'Grumpy', 'Disco', 'Spicy'];
+        const LAST = ['Pickle', 'Thunder', 'Biscuit', 'Comet', 'Waffle', 'Badger', 'Noodle', 'Rocket', 'Turnip', 'Falcon', 'Pudding', 'Bolt', 'Walrus', 'Mango', 'Gizmo', 'Yeti'];
+        const GENES = { // [min, max] of a random first-generation car, then hard limits
+            width: [1, 2.3, 0.7, 2.6], height: [0.4, 1, 0.3, 1.3], length: [2, 4, 1.6, 5],
+            wheelRadius: [0.3, 0.8, 0.25, 1.15], enginePower: [8, 30, 5, 90], suspensionStiffness: [12, 35, 8, 60]
+        };
+        function randomDNA() {
+            const dna = { name: pickOne(FIRST) + ' ' + pickOne(LAST), hue: Math.random() };
+            for (const g in GENES) dna[g] = GENES[g][0] + Math.random() * (GENES[g][1] - GENES[g][0]);
+            // Wheel spots as fractions of the body; +z is the front
+            dna.wheelPositions = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(p => ({
+                x: p[0] * (0.7 + Math.random() * 0.5), z: p[1] * (0.35 + Math.random() * 0.65)
+            }));
+            return dna;
+        }
+        function crossover(a, b) {
+            const child = {};
+            for (const g in GENES) child[g] = Math.random() > 0.5 ? a[g] : b[g];
+            child.wheelPositions = JSON.parse(JSON.stringify((Math.random() > 0.5 ? a : b).wheelPositions));
+            child.hue = a.hue;
+            child.name = pickOne(FIRST) + ' ' + a.name.split(' ').pop(); // the family name lives on
+            return child;
+        }
+        function mutate(dna, rate) {
+            for (const g in GENES) {
+                const [lo, hi, min, max] = GENES[g];
+                if (Math.random() < rate) dna[g] = clamp(dna[g] + (Math.random() - 0.5) * (hi - lo) * 0.8, min, max);
+            }
+            dna.wheelPositions.forEach(p => {
+                if (Math.random() < rate) p.z = Math.sign(p.z) * clamp(Math.abs(p.z) + (Math.random() - 0.5) * 0.4, 0.2, 1.15);
+                if (Math.random() < rate) p.x = Math.sign(p.x) * clamp(Math.abs(p.x) + (Math.random() - 0.5) * 0.3, 0.6, 1.4);
+            });
+            dna.hue = (dna.hue + (Math.random() - 0.5) * 0.08 + 1) % 1;
+        }
+
+        // --- Car ---
+        class Car {
+            constructor(dna, x, z, index) {
+                this.dna = dna;
+                this.index = index;
+                this.startZ = z;
+                this.maxDist = 0;
+                this.dist = 0;
+                this.alive = true;
+                this.finishedAt = null;
+                this.lastGain = 0;
+                this.gainMark = 0;
+                this.flippedFor = 0;
+                this.color = new THREE.Color().setHSL(dna.hue, 0.95, 0.62);
+                this.css = '#' + this.color.getHexString();
+
+                const mass = 90 + 35 * dna.width * dna.height * dna.length;
+                const body = this.body = new CANNON.Body({ mass, material: chassisMaterial });
+                body.addShape(new CANNON.Box(new CANNON.Vec3(dna.width / 2, dna.height / 2, dna.length / 2)));
+                body.position.set(x, dna.wheelRadius + dna.height / 2 + 0.35, z);
+                body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), Math.PI); // face -Z
+                body.angularDamping = 0.25;
+
+                this.vehicle = new CANNON.RaycastVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
+                dna.wheelPositions.forEach(p => this.vehicle.addWheel({
+                    radius: dna.wheelRadius,
+                    directionLocal: new CANNON.Vec3(0, -1, 0),
+                    axleLocal: new CANNON.Vec3(1, 0, 0),
+                    chassisConnectionPointLocal: new CANNON.Vec3(p.x * (dna.width / 2 + 0.15), -dna.height / 2 + 0.1, p.z * dna.length / 2),
+                    suspensionStiffness: dna.suspensionStiffness,
+                    suspensionRestLength: 0.35,
+                    maxSuspensionTravel: 0.3,
+                    maxSuspensionForce: 100000,
+                    frictionSlip: 4,
+                    dampingRelaxation: 2.3,
+                    dampingCompression: 4.4,
+                    rollInfluence: 0.05,
+                    customSlidingRotationalSpeed: -30,
+                    useCustomSlidingRotationalSpeed: true
+                }));
+                this.vehicle.addToWorld(world);
+                this.inWorld = true;
+            }
+
+            leaveWorld() {
+                if (this.inWorld) this.vehicle.removeFromWorld(world);
+                this.inWorld = false;
+            }
+
+            drive(force, brake, steer) {
+                for (let i = 0; i < 4; i++) this.vehicle.setBrake(brake, i);
+                this.vehicle.applyEngineForce(-force, 0); // rear pair drives; negative is forward in this frame
+                this.vehicle.applyEngineForce(-force, 1);
+                this.vehicle.setSteeringValue(steer, 2); // front pair steers
+                this.vehicle.setSteeringValue(steer, 3);
+            }
+
+            knockOut(reason) {
+                this.alive = false;
+                const p = this.body.position;
+                burst(p.x, p.y, p.z, 14, 9, 1, 0xffa040);
+                say(this.dna.name + ' ' + reason);
+            }
+
+            update() {
+                if (!this.inWorld) return;
+                const p = this.body.position, v = this.body.velocity;
+                const ground = groundY(START_Z - p.z);
+                if (p.y < ground - 20) {
+                    if (this.alive) this.knockOut('fell off the track');
+                    this.leaveWorld();
+                    return;
+                }
+                if (phase === 'countdown') return this.drive(0, 20, 0);
+                if (!this.alive || this.finishedAt !== null) return this.drive(0, 12, 0);
+                if (phase !== 'race') return this.drive(0, 6, 0);
+
+                this.dist = Math.max(0, this.startZ - p.z);
+                if (this.dist > this.gainMark + 1) { this.gainMark = this.dist; this.lastGain = timer; }
+                this.maxDist = Math.max(this.maxDist, this.dist);
+                if (this.dist >= FINISH_DIST) {
+                    this.finishedAt = timer;
+                    if (firstFinish === null) {
+                        firstFinish = timer;
+                        for (let x = -18; x <= 18; x += 9) burst(x, ground + 9, p.z, 30, 14, 3);
+                        say(this.dna.name + ' takes the flag!', 3);
+                    }
+                    return;
+                }
+
+                // A gentle autopilot points the car down the road
+                const f = this.body.quaternion.vmult(new CANNON.Vec3(0, 0, 1));
+                const aim = clamp(-p.x * 0.015, -0.25, 0.25) * (Math.abs(p.x) > 14 ? 2 : 0.4);
+                const steer = clamp((f.x - aim) * 0.9, -0.35, 0.35);
+                const top = 13 + this.dna.enginePower * 0.32;
+                this.drive(this.dna.enginePower * 13 * clamp(1 + v.z / top, 0, 1), 0, steer);
+
+                const up = this.body.quaternion.vmult(new CANNON.Vec3(0, 1, 0)).y;
+                this.flippedFor = up < 0.15 ? this.flippedFor + STEP : 0;
+                if (this.flippedFor > 1) this.knockOut('flipped over');
+                else if (timer - this.lastGain > 3.5) this.knockOut(this.maxDist < 5 ? 'never got going' : 'ran out of puff');
+            }
+
+            draw() {
+                const i = this.index, d = this.dna, b = this.body;
+                const out = !this.alive;
+                if (!this.inWorld) { hideCar(i); return; }
+                M.compose(V.copy(b.position), Q.copy(b.quaternion), ONE);
+                const part = (mesh, slot, x, y, z, w, h, l) => {
+                    LOCAL.makeScale(w, h, l).setPosition(x, y, z);
+                    mesh.setMatrixAt(slot, LOCAL.premultiply(M));
+                };
+                part(bodyMesh, i, 0, 0, 0, d.width, d.height, d.length);
+                part(cabinMesh, i, 0, d.height * 0.5 + 0.2, -d.length * 0.08, d.width * 0.72, 0.45, d.length * 0.42);
+                part(wingMesh, i, 0, d.height * 0.5 + 0.42, -d.length * 0.47, d.width * 1.1, 0.1, 0.35);
+                for (const side of [0, 1]) part(lampMesh, i * 2 + side, (side - 0.5) * d.width * 0.65, 0, -d.length / 2 - 0.02, d.width * 0.22, d.height * 0.35, 0.08);
+                bodyMesh.setColorAt(i, out ? COLOR.set(0x70758a) : this.color);
+                cabinMesh.setColorAt(i, COLOR.set(out ? 0x50556a : 0xd8f4ff));
+                wingMesh.setColorAt(i, COLOR.set(out ? 0x50556a : 0xffffff));
+                for (const side of [0, 1]) lampMesh.setColorAt(i * 2 + side, COLOR.set(out ? 0x442233 : 0xff3048));
+                for (let w = 0; w < 4; w++) {
+                    this.vehicle.updateWheelTransform(w);
+                    const t = this.vehicle.wheelInfos[w].worldTransform, r = d.wheelRadius;
+                    V.copy(t.position); Q.copy(t.quaternion);
+                    wheelMesh.setMatrixAt(i * 4 + w, M.compose(V, Q, S.set(0.25 + r * 0.3, r, r)));
+                    hubMesh.setMatrixAt(i * 4 + w, M.compose(V, Q, S.set(0.29 + r * 0.3, r * 1.5, r * 0.3)));
+                    hubMesh.setColorAt(i * 4 + w, out ? COLOR.set(0x70758a) : this.color);
+                }
+                const s = START_Z - b.position.z;
+                Q.setFromAxisAngle(V.set(1, 0, 0), Math.atan2(groundY(s + 1) - groundY(s - 1), 2));
+                const over = Math.abs(b.position.x) < TRACK_WIDTH / 2;
+                shadowMesh.setMatrixAt(i, over
+                    ? M.compose(V.set(b.position.x, groundY(s) + 0.07, b.position.z), Q, S.set(d.width + 0.9, 1, d.length + 0.6)) : HIDDEN);
+            }
+        }
+        function hideCar(i) {
+            [bodyMesh, cabinMesh, wingMesh, shadowMesh].forEach(m => m.setMatrixAt(i, HIDDEN));
+            for (let k = 0; k < 2; k++) lampMesh.setMatrixAt(i * 2 + k, HIDDEN);
+            for (let k = 0; k < 4; k++) { wheelMesh.setMatrixAt(i * 4 + k, HIDDEN); hubMesh.setMatrixAt(i * 4 + k, HIDDEN); }
+        }
+
+        // --- Track: the same level always builds the same road, so families can learn it ---
+        let profile = [];      // [{ s, y }] with s = metres from the start
+        let trackBodies = [], trackGroup = null, recordLine = null;
+
+        function groundY(s) {
+            let lo = 0, hi = profile.length - 1;
+            if (s <= profile[0].s) return profile[0].y;
+            if (s >= profile[hi].s) return profile[hi].y;
+            while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (profile[mid].s <= s) lo = mid; else hi = mid; }
+            const a = profile[lo], b = profile[hi];
+            return a.y + (b.y - a.y) * (s - a.s) / (b.s - a.s);
+        }
+
+        function makeProfile(lv) {
+            let seed = lv * 7919 + 13;
+            const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            const hard = Math.min(lv, 7);
+            const pts = [{ s: -40, y: 0 }, { s: 22, y: 0 }];
+            const last = () => pts[pts.length - 1];
+            const to = (ds, dy) => pts.push({ s: last().s + ds, y: last().y + dy });
+            const features = [
+                () => { // rolling hill
+                    const amp = 3.8 + hard * 0.4 + rnd() * 1.6, len = 42 + rnd() * 14, base = last().y, s0 = last().s;
+                    for (let i = 1; i <= 8; i++) pts.push({ s: s0 + len * i / 8, y: base + amp * (1 - Math.cos(i / 4 * Math.PI)) / 2 });
+                },
+                () => { // washboard
+                    const h = 0.16 + hard * 0.035;
+                    for (let i = 0; i < 6; i++) { to(2.2, h); to(2.2, -h); }
+                },
+                () => { to(12, 1.6 + hard * 0.22); to(0.6, -1.6 - hard * 0.22); to(22, 0); }, // jump
+                () => { to(6, 0.6); to(26, 7 + hard * 0.5); to(6, 0.5); to(10, 0); to(30, -5.5); } // long climb
+            ];
+            let order = [];
+            while (last().s < FINISH_DIST - 75) {
+                if (!order.length) order = [0, 1, 2, 3].sort(() => rnd() - 0.5);
+                features[order.pop()]();
+                to(8 + rnd() * 8, 0);
+            }
+            pts.push({ s: FINISH_DIST + 200, y: last().y });
+            return pts;
+        }
+
+        function generateTerrain() {
+            const theme = THEMES[(level - 1) % THEMES.length];
+            trackBodies.forEach(b => world.removeBody(b));
+            trackBodies = [];
+            if (trackGroup) {
+                scene.remove(trackGroup);
+                trackGroup.traverse(o => {
+                    if (!o.isMesh) return;
+                    o.geometry.dispose();
+                    if (o.material.map) o.material.map.dispose();
+                    o.material.dispose();
+                });
+            }
+            trackGroup = new THREE.Group();
+            scene.add(trackGroup);
+            profile = makeProfile(level);
+
+            // Physics: one tilted slab per stretch
+            const THICK = 2;
+            for (let i = 0; i < profile.length - 1; i++) {
+                const a = profile[i], b = profile[i + 1], ds = b.s - a.s, dy = b.y - a.y;
+                const angle = Math.atan2(dy, ds);
+                const body = new CANNON.Body({ mass: 0, material: groundMaterial });
+                body.addShape(new CANNON.Box(new CANNON.Vec3(TRACK_WIDTH / 2, THICK / 2, Math.hypot(ds, dy) / 2)));
+                body.position.set(0, (a.y + b.y) / 2 - Math.cos(angle) * THICK / 2, START_Z - (a.s + b.s) / 2 - Math.sin(angle) * THICK / 2);
+                body.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), angle);
+                world.addBody(body);
+                trackBodies.push(body);
+            }
+
+            // Visual road: one strip
+            const pos = [], uv = [], idx = [], W = TRACK_WIDTH / 2;
+            profile.forEach((p, i) => {
+                const z = START_Z - p.s;
+                pos.push(-W, p.y - 3, z, -W, p.y, z, W, p.y, z, W, p.y - 3, z);
+                uv.push(0, p.s / 12, 0.02, p.s / 12, 0.98, p.s / 12, 1, p.s / 12);
+                if (i) for (let k = 0; k < 3; k++) { const a = (i - 1) * 4 + k, b = i * 4 + k; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+            });
+            const roadGeo = new THREE.BufferGeometry();
+            roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+            roadGeo.setIndex(idx);
+            const roadTex = canvasTexture(512, 128, (g, w, h) => {
+                g.fillStyle = theme.road; g.fillRect(0, 0, w, h);
+                g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, 0, w, h / 2);
+                g.fillStyle = theme.line;
+                g.fillRect(0, 0, 14, h); g.fillRect(w - 14, 0, 14, h);
+                g.globalAlpha = 0.45;
+                for (let i = 1; i < 5; i++) g.fillRect(w * i / 5 - 1.5, 0, 3, h * 0.6);
+            });
+            roadTex.wrapT = THREE.RepeatWrapping;
+            roadTex.generateMipmaps = true;
+            trackGroup.add(new THREE.Mesh(roadGeo, new THREE.MeshBasicMaterial({ map: roadTex, side: THREE.DoubleSide })));
+
+            // Skyline
+            const towerTex = canvasTexture(64, 128, (g, w, h) => {
+                g.fillStyle = '#39405e'; g.fillRect(0, 0, w, h);
+                for (let y = 6; y < h; y += 12) for (let x = 5; x < w; x += 12) {
+                    g.fillStyle = Math.random() < 0.45 ? '#ffffff' : '#565e82';
+                    g.fillRect(x, y, 6, 6);
+                }
+            });
+            const towers = new THREE.InstancedMesh(box.clone(), new THREE.MeshBasicMaterial({ map: towerTex }), 90);
+            towers.frustumCulled = false;
+            for (let i = 0; i < 90; i++) {
+                const side = i % 2 ? 1 : -1, s = i * 7 - 60, h = 18 + Math.random() * 42;
+                M.makeScale(8 + Math.random() * 8, h, 8 + Math.random() * 6).setPosition(side * (42 + Math.random() * 45), h / 2 - 22, START_Z - s);
+                towers.setMatrixAt(i, M);
+                towers.setColorAt(i, COLOR.set(theme.line).lerp(new THREE.Color(theme.sun[1]), Math.random()));
+            }
+            trackGroup.add(towers);
+
+            for (let s = 100; s < FINISH_DIST; s += 100) addGate(s, s + ' m', theme.line);
+            addGate(FINISH_DIST, 'FINISH', '#ffffff');
+            const flag = canvasTexture(256, 16, (g, w, h) => {
+                for (let x = 0; x < w; x += 8) for (let y = 0; y < h; y += 8) { g.fillStyle = (x + y) / 8 % 2 ? '#111' : '#fff'; g.fillRect(x, y, 8, 8); }
+            });
+            const line = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: flag }));
+            line.position.set(0, groundY(FINISH_DIST) + 0.05, START_Z - FINISH_DIST);
+            trackGroup.add(line);
+
+            recordLine = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH, 0.15, 0.5), new THREE.MeshBasicMaterial({ color: 0xffd84a }));
+            trackGroup.add(recordLine);
+            placeRecordLine();
+
+            scene.background = new THREE.Color(theme.sky);
+            scene.fog.color.set(theme.sky);
+            if (sun.material.map) sun.material.map.dispose();
+            sun.material.map = canvasTexture(256, 256, (g, w, h) => {
+                const grad = g.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, theme.sun[0]); grad.addColorStop(1, theme.sun[1]);
+                g.fillStyle = grad;
+                g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 2, 0, 7); g.fill();
+                for (let i = 0; i < 7; i++) g.clearRect(0, h * (0.5 + i * 0.07), w, 2 + i * 1.7);
+            });
+            sun.material.needsUpdate = true;
+            beams.forEach(b => b.material.color.set(theme.line));
+            for (let i = 0; i < RUNNERS; i++) runners.setColorAt(i, COLOR.set(i % 4 < 2 ? theme.line : theme.sun[0]));
+            runners.instanceColor.needsUpdate = true;
+            $('track').textContent = level + ' ' + theme.name;
+        }
+
+        function addGate(s, text, color) {
+            const y = groundY(s), z = START_Z - s, mat = new THREE.MeshBasicMaterial({ color });
+            for (const side of [-1, 1]) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.7, 13, 0.7), mat);
+                post.position.set(side * TRACK_WIDTH / 2, y + 6.5, z);
+                trackGroup.add(post);
+            }
+            const tex = canvasTexture(512, 64, (g, w, h) => {
+                g.fillStyle = '#0a0f26'; g.fillRect(0, 0, w, h);
+                g.fillStyle = color; g.font = 'bold 50px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+                g.fillText(text, w / 2, h / 2 + 3);
+            });
+            const sign = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH, 5), new THREE.MeshBasicMaterial({ map: tex }));
+            sign.position.set(0, y + 13, z);
+            trackGroup.add(sign);
+        }
+
+        function placeRecordLine() {
+            recordLine.visible = bestDistance > 5 && bestDistance < FINISH_DIST;
+            recordLine.position.set(0, groundY(bestDistance) + 0.15, START_Z - bestDistance);
+        }
+
+        // --- Generations ---
+        function spawnCars(dnaList) {
+            cars.forEach(c => c.leaveWorld());
+            const cols = 10;
+            cars = dnaList.map((dna, i) =>
+                new Car(dna, (i % cols - (cols - 1) / 2) * 4.3, START_Z + 2 + Math.floor(i / cols) * 9, i));
+            pick = null;
+        }
+
+        const standings = () => cars.slice().sort((a, b) =>
+            (a.finishedAt === null ? Infinity : a.finishedAt) - (b.finishedAt === null ? Infinity : b.finishedAt) || b.maxDist - a.maxDist);
+
+        function endRace() {
+            const order = standings(), winner = order[0];
+            phase = 'results'; phaseTime = 0;
+            const avg = cars.reduce((sum, c) => sum + c.maxDist, 0) / cars.length;
+            history.push({ best: Math.min(winner.maxDist, FINISH_DIST), avg: Math.min(avg, FINISH_DIST) });
+            if (history.length > 200) history.shift();
+            bestDistance = Math.max(bestDistance, Math.min(winner.maxDist, FINISH_DIST));
+            let headline = winner.dna.name + ' wins!';
+            if (pick && pickCounts) {
+                const place = order.indexOf(pick) + 1, won = place === 1 ? 5 : place <= 3 ? 2 : 0;
+                fanPoints += won;
+                headline += won ? ' Your pick came ' + ['1st', '2nd', '3rd'][place - 1] + ': +' + won : ' Your pick came ' + place + 'th.';
+            }
+            say(headline, 3);
+            const p = winner.body.position;
+            burst(p.x, p.y + 3, p.z, 90, 13, 2.6);
+            drawGraph();
+        }
+
+        function nextGen() {
+            if (phase === 'race') endRace();
+            const ranked = standings();
+            const finishers = cars.filter(c => c.finishedAt !== null).length;
+            const recent = history.slice(-4).map(h => h.best);
+            const stuck = recent.length === 4 && Math.max(...recent) - recent[0] < 5;
+
+            // The two best cars return; everyone else is bred from the top half
+            const parents = ranked.slice(0, POPULATION_SIZE / 2);
+            const choose = () => parents[Math.floor(Math.pow(Math.random(), 1.6) * parents.length)].dna;
+            const next = ranked.slice(0, 2).map(c => JSON.parse(JSON.stringify(c.dna)));
+            next.push(randomDNA()); // one newcomer keeps things interesting
+            while (next.length < POPULATION_SIZE) {
+                const child = crossover(choose(), choose());
+                mutate(child, stuck ? MUTATION_RATE * 2 : MUTATION_RATE);
+                next.push(child);
+            }
+            next.sort(() => Math.random() - 0.5);
+
+            generation++;
+            levelGen++;
+            if (finishers >= FINISHERS_TO_ADVANCE || levelGen > MAX_GENS_PER_TRACK) {
+                level++;
+                levelGen = 1;
+                bestDistance = 0;
+                generateTerrain();
+                say('New track: ' + THEMES[(level - 1) % THEMES.length].name, 3);
+            }
+            spawnCars(next);
+            startRaceSequence();
+            if (hasSave) writeSave(); // once you have saved, keep that save current
+        }
+
+        function startRaceSequence() {
+            phase = 'countdown';
+            phaseTime = 0;
+            timer = 0;
+            firstFinish = null;
+            recordCalled = false;
+            placeRecordLine();
+            updateUI(true);
+        }
+
+        // One fixed step of the simulation. Drawing is separate.
+        function stepSim() {
+            world.step(STEP);
+            phaseTime += STEP;
+            if (phase === 'race') timer += STEP;
+            for (const c of cars) c.update();
+            if (phase === 'countdown' && phaseTime >= COUNTDOWN_TIME) {
+                phase = 'race'; phaseTime = 0;
+            } else if (phase === 'race') {
+                const running = cars.some(c => c.alive && c.finishedAt === null);
+                if (!recordCalled && bestDistance > 5 && bestDistance < FINISH_DIST) {
+                    const hero = cars.find(c => c.maxDist > bestDistance);
+                    if (hero) {
+                        recordCalled = true;
+                        say(hero.dna.name + ' sets a new record!', 2.5);
+                        burst(hero.body.position.x, hero.body.position.y + 2, hero.body.position.z, 50, 11, 2, 0xffd84a);
+                    }
+                }
+                if (!running || timer > ROUND_TIME || (firstFinish !== null && timer > firstFinish + 5)) endRace();
+            } else if (phase === 'results' && phaseTime >= RESULTS_TIME) nextGen();
+        }
+
+        // --- Saving ---
+        let hasSave = false;
+        function writeSave() {
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify({
+                    version: 1, generation, level, levelGen, bestDistance, fanPoints, history,
+                    population: cars.map(c => c.dna)
+                }));
+                hasSave = true;
+                $('save-note').textContent = 'Saved at generation ' + generation + '. It will resume here.';
+                return true;
+            } catch (e) {
+                $('save-note').textContent = 'This browser is blocking saves.';
+                return false;
+            }
+        }
+        function saveProgress() {
+            const ok = writeSave();
+            say(ok ? 'Progress saved' : 'Could not save in this browser', 2);
+            $('save-btn').textContent = ok ? 'Saved ✓' : 'Save progress';
+            setTimeout(() => { $('save-btn').textContent = 'Save progress'; }, 1500);
+        }
+        function cleanDNA(raw) {
+            const dna = randomDNA();
+            for (const g in GENES) if (Number.isFinite(raw[g])) dna[g] = clamp(raw[g], GENES[g][2], GENES[g][3]);
+            if (Number.isFinite(raw.hue)) dna.hue = clamp(raw.hue, 0, 1);
+            if (typeof raw.name === 'string' && raw.name) dna.name = raw.name.slice(0, 30);
+            if (Array.isArray(raw.wheelPositions)) dna.wheelPositions.forEach((p, i) => {
+                const r = raw.wheelPositions[i];
+                if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.z)) return;
+                p.x = Math.sign(p.x) * clamp(Math.abs(r.x), 0.6, 1.4);
+                p.z = Math.sign(p.z) * clamp(Math.abs(r.z), 0.2, 1.15);
+            });
+            return dna;
+        }
+        function loadSave() {
+            try {
+                const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+                if (!d || d.version !== 1 || !Array.isArray(d.population) || d.population.length !== POPULATION_SIZE) return null;
+                const whole = (v, min) => Number.isFinite(v) ? Math.max(min, Math.floor(v)) : min;
+                const population = d.population.map(p => cleanDNA(p || {}));
+                generation = whole(d.generation, 1);
+                level = whole(d.level, 1);
+                levelGen = whole(d.levelGen, 1);
+                fanPoints = whole(d.fanPoints, 0);
+                bestDistance = Number.isFinite(d.bestDistance) ? clamp(d.bestDistance, 0, FINISH_DIST) : 0;
+                history = Array.isArray(d.history) ? d.history.filter(h => h && Number.isFinite(h.best) && Number.isFinite(h.avg)).slice(-200) : [];
+                hasSave = true;
+                return population;
+            } catch (e) {
+                return null; // no save, a damaged one, or storage is off
+            }
+        }
+
+        // --- Readouts ---
+        let sayUntil = 0, sayWeight = 0;
+        function say(text, seconds) {
+            const now = performance.now(), weight = seconds || 1.4;
+            if (now < sayUntil && weight < sayWeight) return; // big news is not talked over
+            sayUntil = now + weight * 1000; sayWeight = weight;
+            $('ticker').textContent = text;
+            $('ticker').classList.add('on');
+        }
+
+        const rows = [];
+        for (let i = 0; i < 5; i++) {
+            const el = document.createElement('button');
+            el.className = 'row';
+            el.append(document.createElement('i'), document.createElement('b'), document.createElement('span'));
+            el.addEventListener('click', () => choosePick(el.car));
+            $('rows').append(el);
+            rows.push(el);
+        }
+        function choosePick(car) {
+            if (!car || cars.indexOf(car) < 0) return;
+            pick = pick === car ? null : car;
+            pickCounts = phase === 'countdown' || (phase === 'race' && timer < PICK_WINDOW);
+            updateUI(true);
+        }
+
+        let lastUI = 0;
+        function updateUI(force) {
+            const now = performance.now();
+            if (!force && now - lastUI < 150) return;
+            lastUI = now;
+            const order = standings();
+            $('gen').textContent = generation;
+            $('alive').textContent = cars.filter(c => c.alive).length;
+            $('lead').textContent = Math.floor(Math.max(...cars.map(c => c.maxDist)));
+            $('best-dist').textContent = Math.floor(bestDistance);
+            $('time').textContent = timer.toFixed(1);
+            $('points').textContent = fanPoints;
+            // Keep the rows still while there is nothing to rank, so they are easy to click
+            const shown = order.slice(0, 5);
+            if (pick && !shown.includes(pick)) shown[4] = pick;
+            rows.forEach((el, i) => {
+                const c = el.car = shown[i];
+                el.children[0].style.background = c.css;
+                el.children[1].textContent = (phase === 'countdown' ? '' : order.indexOf(c) + 1 + '. ') + c.dna.name;
+                el.children[2].textContent = c.finishedAt !== null ? c.finishedAt.toFixed(1) + ' s' : c.alive ? Math.floor(c.maxDist) + ' m' : 'out ' + Math.floor(c.maxDist) + ' m';
+                el.classList.toggle('picked', c === pick);
+                el.setAttribute('aria-pressed', c === pick);
+            });
+            $('pick-note').textContent = pick ? (pickCounts ? 'Following ' + pick.dna.name + '. 1st +5, podium +2.' : 'Following ' + pick.dna.name + '. Too late to score this race.')
+                : 'Click a car to back it and follow it.';
+        }
+
+        function drawGraph() {
+            const c = $('graph'), g = c.getContext('2d'), data = history.slice(-40);
+            g.clearRect(0, 0, c.width, c.height);
+            g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, 0, c.width, c.height);
+            const step = c.width / Math.max(data.length, 12);
+            data.forEach((h, i) => {
+                const y = v => v / FINISH_DIST * (c.height - 6) + 3;
+                g.fillStyle = '#ffd84a'; g.fillRect(i * step + 1, c.height - y(h.best), step - 2, y(h.best));
+                g.fillStyle = '#54e0ff'; g.fillRect(i * step + 1, c.height - y(h.avg), step - 2, y(h.avg));
+            });
+        }
+
+        // --- Camera director: cuts between angles, always on the action ---
+        const VIEWS = ['chase', 'side', 'front', 'drone'];
+        let cameraMode = 'auto', view = 'chase', viewAge = 0, focus = null, focusAge = 99;
+        const look = new THREE.Vector3(0, 1, 0), wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
+        function cycleCamera() {
+            const modes = ['auto', ...VIEWS];
+            cameraMode = modes[(modes.indexOf(cameraMode) + 1) % modes.length];
+            $('cam-btn').textContent = 'Camera: ' + cameraMode;
+        }
+        function updateCamera(dt, t) {
+            viewAge += dt; focusAge += dt;
+            let cut = false;
+            if (cars.indexOf(focus) < 0) { focus = null; view = 'chase'; viewAge = 0; }
+            const best = pick || standings().find(c => phase === 'results' || (c.alive && c.finishedAt === null)) || standings()[0];
+            if (best !== focus && (!focus || best === pick || phase === 'results' || focusAge > 1.5)) { focus = best; focusAge = 0; }
+            if (cameraMode !== 'auto') { cut = view !== cameraMode; view = cameraMode; }
+            else if (phase === 'race' && viewAge > 6) {
+                view = pickOne(VIEWS.filter(v => v !== view)); viewAge = 0; cut = true;
+            }
+            const p = focus.body.position;
+            if (phase === 'countdown') {
+                const a = t * 0.45;
+                wantPos.set(Math.sin(a) * 24, 9 + Math.sin(t * 0.7) * 2, 20 + Math.cos(a) * 5);
+                wantLook.set(Math.sin(a) * 6, 1, 0);
+            } else if (phase === 'results') {
+                wantPos.set(p.x + Math.cos(t) * 9, p.y + 4, p.z + Math.sin(t) * 9);
+                wantLook.copy(p);
+            } else {
+                const sway = Math.sin(t * 0.8) * 2;
+                if (view === 'chase') wantPos.set(p.x * 0.8 + sway, p.y + 5.5, p.z + 13);
+                else if (view === 'side') wantPos.set(p.x + 15, p.y + 3.5 + sway * 0.4, p.z + 5);
+                else if (view === 'front') wantPos.set(p.x - 5 + sway, p.y + 3.5, p.z - 13);
+                else wantPos.set(p.x + 9 + sway, p.y + 17, p.z + 15);
+                wantLook.set(p.x, p.y + 0.8, p.z - (view === 'chase' ? 5 : 0));
+            }
+            wantPos.y = Math.max(wantPos.y, groundY(START_Z - wantPos.z) + 1.5);
+            const k = cut ? 1 : 1 - Math.exp(-6 * dt);
+            camera.position.lerp(wantPos, k);
+            look.lerp(wantLook, cut ? 1 : 1 - Math.exp(-9 * dt));
+            camera.position.y = Math.max(camera.position.y, groundY(START_Z - camera.position.z) + 1);
+            camera.lookAt(look);
+        }
+
+        // --- Main Loop ---
+        let lastFrame = 0, owed = 0, slowFrames = 0, dustClock = 0;
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const real = lastFrame ? (now - lastFrame) / 1000 : STEP;
+            lastFrame = now;
+            const dt = clamp(real, 0.001, 0.1), t = now / 1000;
+
+            // Keep race time close to real time, within a time budget per frame
+            const speed = isFastForward ? 4 : 1, began = performance.now();
+            owed = Math.min(owed + dt * speed, 0.1 * speed);
+            do {
+                if (owed < STEP) break;
+                owed -= STEP;
+                stepSim();
+            } while (performance.now() - began < (isFastForward ? 24 : 12));
+
+            // Lower the resolution if frames stay slow
+            slowFrames = real > 0.04 && real < 1 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+            if (slowFrames > 25 && renderScale > 0.45) { slowFrames = 0; renderScale = Math.max(0.45, renderScale * 0.8); resize(); }
+
+            draw(dt, t);
+        }
+
+        function draw(dt, t) {
+            for (const c of cars) c.draw();
+            for (const m of carMeshes) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+
+            dustClock += dt;
+            if (phase === 'race' && dustClock > 0.07) {
+                dustClock = 0;
+                for (const c of cars) {
+                    if (c.alive && c.inWorld && c.body.velocity.z < -6 && c.vehicle.wheelInfos[0].isInContact)
+                        burst(c.body.position.x, c.body.position.y - 0.4, c.body.position.z + c.dna.length / 2, 1, 2.5, 0.6, c.css);
+                }
+            }
+            updateParticles(dt);
+            updateCamera(dt, t);
+
+            const span = RUNNERS / 2 * 6, near = START_Z - camera.position.z - 40;
+            for (let i = 0; i < RUNNERS; i++) {
+                const s = near + (((i >> 1) * 6 + t * 22 - near) % span + span) % span;
+                M.makeScale(0.5, 0.5, 2.4).setPosition((i % 2 ? 1 : -1) * (TRACK_WIDTH / 2 + 0.4), groundY(s) + 0.5, START_Z - s);
+                runners.setMatrixAt(i, M);
+            }
+            runners.instanceMatrix.needsUpdate = true;
+
+            backdrop.position.set(camera.position.x, 0, camera.position.z);
+            sun.scale.setScalar(1 + Math.sin(t * 1.6) * 0.03);
+            stars.rotation.y = t * 0.01;
+            beams.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.5 + i * 2) * 0.55; });
+
+            pointer.visible = !!focus && focus.inWorld;
+            if (focus) pointer.position.set(focus.body.position.x, focus.body.position.y + 2.6 + Math.sin(t * 5) * 0.25, focus.body.position.z);
+            pointer.rotation.y = t * 3;
+
+            const cd = $('countdown');
+            const label = phase === 'countdown' ? String(Math.max(1, Math.ceil(COUNTDOWN_TIME - phaseTime))) : phase === 'race' && timer < 0.9 ? 'GO!' : '';
+            if (cd.textContent !== label) cd.textContent = label;
+            if (performance.now() > sayUntil) $('ticker').classList.remove('on');
+            updateUI(false);
+            renderer.render(scene, camera);
+        }
+
+        // --- UI Functions ---
+        function toggleSpeed() {
+            isFastForward = !isFastForward;
+            $('speed-btn').textContent = 'Fast forward: ' + (isFastForward ? 'on' : 'off');
+            $('speed-btn').setAttribute('aria-pressed', isFastForward);
+        }
+
+        let resetArmed = 0;
+        function resetSim() {
+            const btn = $('reset-btn');
+            if (hasSave && !resetArmed) { // it erases the save, so ask first
+                btn.textContent = 'Erase save? Click again';
+                resetArmed = setTimeout(() => { resetArmed = 0; btn.textContent = 'Start over'; }, 4000);
+                return;
+            }
+            clearTimeout(resetArmed);
+            resetArmed = 0;
+            btn.textContent = 'Start over';
+            try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage is off */ }
+            hasSave = false;
+            $('save-note').textContent = 'Not saved yet';
+            generation = level = levelGen = 1;
+            bestDistance = fanPoints = 0;
+            history = [];
+            generateTerrain();
+            spawnCars(Array.from({ length: POPULATION_SIZE }, randomDNA));
+            drawGraph();
+            startRaceSequence();
+        }
+
+        function init() {
+            const saved = loadSave();
+            generateTerrain();
+            spawnCars(saved || Array.from({ length: POPULATION_SIZE }, randomDNA));
+            if (saved) {
+                $('save-note').textContent = 'Resumed at generation ' + generation + '.';
+                say('Welcome back! Generation ' + generation, 3);
+            }
+            drawGraph();
+            startRaceSequence();
+            draw(STEP, performance.now() / 1000);
+            $('loading-screen').style.display = 'none';
+            requestAnimationFrame(animate);
+        }
+        init();
+    </script>
+</body>
+</html>
