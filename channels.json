@@ -241,6 +241,14 @@
       "repo": "https://github.com/kody-w/rappvision-double-jump",
       "contract": "rapp-vision-channel/2.0",
       "_why": "An AI improves one page from a short wish while a sealed program keeps score. Each film is paired with every version of the page, running."
+    },
+    {
+      "id": "rappter-shorts",
+      "name": "Rappter Shorts",
+      "url": "../rappvision-double-jump/shorts/channel.json",
+      "repo": "https://github.com/kody-w/rappvision-double-jump",
+      "contract": "rapp-vision-channel/2.0",
+      "_why": "Ten-second vertical films, each paired with the running pages it was filmed from. Switch between the versions, play them, and download the one you like."
     }
   ]
 }
