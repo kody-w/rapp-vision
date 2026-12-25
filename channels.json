@@ -5,8 +5,8 @@
   "name": "RAPP Hive",
   "visibility": "public",
   "revision": {
-    "sequence": 9,
-    "updated": "2026-12-24T10:41:44Z"
+    "sequence": 10,
+    "updated": "2026-12-25T23:50:00Z"
   },
   "peers": [],
   "_note": "RAPP Hive is the most universal contribution layer: a parking lot of federated channel.json URLs. Channels stay in their own repos; anyone can run a registry or add a channel locally without asking permission. Open a PR only if you want default listing.",
@@ -249,6 +249,14 @@
       "repo": "https://github.com/kody-w/rappvision-double-jump",
       "contract": "rapp-vision-channel/2.0",
       "_why": "Ten-second vertical films, each paired with the running pages it was filmed from. Switch between the versions, play them, and download the one you like."
+    },
+    {
+      "id": "ghost-deck-duels",
+      "name": "Ghost Deck Duels",
+      "url": "../rappvision-ghost-deck-duels/channel.json",
+      "repo": "https://github.com/kody-w/rappvision-ghost-deck-duels",
+      "contract": "rapp-vision-channel/2.0",
+      "_why": "Two AIs play a plan against its doubts as a card duel. Each film ends with what the duel changed, and is paired with the real replay page and a deck to play yourself."
     }
   ]
 }
