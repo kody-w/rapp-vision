@@ -7,8 +7,8 @@
     "pathBase": "repository-root",
     "player": {
       "path": "index.html",
-      "bytes": 125999,
-      "sha256": "2f50c74fde84ac358b675f4a3e6dd3a9b4248e7e34e2c6493310a412ff8b6ffb"
+      "bytes": 126126,
+      "sha256": "42f8b6d8e53bf04cb668e7dd9aed11da73e6a87d02c56d45078dd5c47745721e"
     },
     "aggregate": {
       "channel": {
@@ -425,8 +425,8 @@
       },
       "screenshot": {
         "path": "use-keyboard-invoice-triage-desktop-rejected.png",
-        "bytes": 132813,
-        "sha256": "f0674a0c06cf287e8b11ae34a643d270a521ee78a957518cedba944dd6be3b88",
+        "bytes": 132789,
+        "sha256": "18e124287f9887cd52991820ef875f289e2e6d7b325c12fbcf73140aeeaa8467",
         "width": 962,
         "height": 601
       }
@@ -2238,8 +2238,8 @@
       },
       "screenshot": {
         "path": "maze-fogline-390-reset.png",
-        "bytes": 45821,
-        "sha256": "4e549ab7ecff0c4a12c96320d6794780bea64359d3721511461c38a5697d1665",
+        "bytes": 45851,
+        "sha256": "a0df061bb435ea9992714464cb3e8ab9e3bdaa79b104a4e16b71ada4153f3e3d",
         "width": 392,
         "height": 245
       }
