@@ -1,14 +1,20 @@
 {
-  "generated_at": "2026-08-31T16:21:43Z",
+  "generated_at": "2026-12-25T15:57:13Z",
   "owners": {
     "kody-w": {
-      "at": "2026-08-31T16:21:43Z",
+      "at": "2026-12-25T15:57:13Z",
       "entries": [
         {
-          "alt": "https://raw.githubusercontent.com/kody-w/rappvision-rappterbox/main/channel.json",
-          "id": "gh:kody-w/rappvision-rappterbox",
-          "repo": "https://github.com/kody-w/rappvision-rappterbox",
-          "url": "https://kody-w.github.io/rappvision-rappterbox/channel.json"
+          "alt": "https://raw.githubusercontent.com/kody-w/rappvision-double-jump-films/main/channel.json",
+          "id": "gh:kody-w/rappvision-double-jump-films",
+          "repo": "https://github.com/kody-w/rappvision-double-jump-films",
+          "url": "https://kody-w.github.io/rappvision-double-jump-films/channel.json"
+        },
+        {
+          "alt": "https://raw.githubusercontent.com/kody-w/rappvision-double-jump/main/channel.json",
+          "id": "gh:kody-w/rappvision-double-jump",
+          "repo": "https://github.com/kody-w/rappvision-double-jump",
+          "url": "https://kody-w.github.io/rappvision-double-jump/channel.json"
         }
       ]
     }
