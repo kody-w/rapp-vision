@@ -5,8 +5,8 @@
   "name": "RAPP Hive",
   "visibility": "public",
   "revision": {
-    "sequence": 10,
-    "updated": "2026-12-25T23:50:00Z"
+    "sequence": 11,
+    "updated": "2026-12-27T22:15:58Z"
   },
   "peers": [],
   "_note": "RAPP Hive is the most universal contribution layer: a parking lot of federated channel.json URLs. Channels stay in their own repos; anyone can run a registry or add a channel locally without asking permission. Open a PR only if you want default listing.",
@@ -249,6 +249,14 @@
       "repo": "https://github.com/kody-w/rappvision-double-jump",
       "contract": "rapp-vision-channel/2.0",
       "_why": "Ten-second vertical films, each paired with the running pages it was filmed from. Switch between the versions, play them, and download the one you like."
+    },
+    {
+      "id": "rappter-battles",
+      "name": "Rappter Battles",
+      "url": "../rappvision-double-jump/battles/channel.json",
+      "repo": "https://github.com/kody-w/rappvision-double-jump",
+      "contract": "rapp-vision-channel/2.0",
+      "_why": "Famous battles drawn from straight above, each with the page that draws it. Apart from Rappter Shorts so each format can feed its own audience; battles from before this channel stay where they were published."
     },
     {
       "id": "ghost-deck-duels",
