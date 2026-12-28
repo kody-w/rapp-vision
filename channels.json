@@ -259,6 +259,14 @@
       "_why": "Famous battles drawn from straight above, each with the page that draws it. Apart from Rappter Shorts so each format can feed its own audience; battles from before this channel stay where they were published."
     },
     {
+      "id": "rappter-aircraft",
+      "name": "Rappter Aircraft",
+      "url": "../rappvision-double-jump/aircraft/channel.json",
+      "repo": "https://github.com/kody-w/rappvision-double-jump",
+      "contract": "rapp-vision-channel/2.0",
+      "_why": "One aircraft, one question, drawn to scale. A channel of its own, so each format can feed its own audience."
+    },
+    {
       "id": "ghost-deck-duels",
       "name": "Ghost Deck Duels",
       "url": "../rappvision-ghost-deck-duels/channel.json",
